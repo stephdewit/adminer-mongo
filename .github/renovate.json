@@ -1,0 +1,19 @@
+{
+	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
+	"extends": ["config:recommended", ":semanticCommits", "docker:pinDigests", "customManagers:dockerfileVersions"],
+	"packageRules": [
+		{
+			"description": "A new Adminer major may change how plugins and drivers load: wait for approval in the Dependency Dashboard. Minors and patches stay automatic.",
+			"matchDatasources": ["docker"],
+			"matchPackageNames": ["adminer"],
+			"matchUpdateTypes": ["major"],
+			"dependencyDashboardApproval": true
+		},
+		{
+			"description": "A new major of the MongoDB PHP extension may drop what the driver uses: wait for approval in the Dependency Dashboard.",
+			"matchPackageNames": ["mongodb/mongo-php-driver"],
+			"matchUpdateTypes": ["major"],
+			"dependencyDashboardApproval": true
+		}
+	]
+}
