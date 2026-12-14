@@ -1,0 +1,89 @@
+name: Continuous Integration
+# Every branch, Renovate's included: Renovate only automerges a branch once CI
+# succeeds on it. On main, a change to what goes into the image releases it:
+# vX.Y.Z for a new Adminer, vX.Y.Z-N for any other change
+# (scripts/next-version.sh), and the tag is pushed once the image is.
+on: push
+
+permissions:
+  contents: read
+
+# Runs on main queue up rather than cancel each other, so a release is never
+# cut off between pushing the image and pushing the tag.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    name: Build and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Build
+        run: docker build -t adminer-mongo:ci .
+      - name: Smoke test
+        run: scripts/smoke-test.sh adminer-mongo:ci
+
+  release:
+    name: Release
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Next version
+        id: next
+        run: scripts/next-version.sh Dockerfile driver-mongo.php
+      - name: Setup Buildx
+        if: steps.next.outputs.release == 'true'
+        uses: docker/setup-buildx-action@v4
+      - name: Log in to Docker Hub
+        if: steps.next.outputs.release == 'true'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      # Raw tags: semver would read the -N suffix as a pre-release and leave
+      # out latest and the moving X.Y.Z.
+      - name: Image metadata
+        if: steps.next.outputs.release == 'true'
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: stephdewit/adminer-mongo
+          flavor: latest=true
+          tags: |
+            type=raw,value=${{ steps.next.outputs.version }}
+            type=raw,value=${{ steps.next.outputs.base }}
+          labels: |
+            org.opencontainers.image.title=Adminer with MongoDB
+            org.opencontainers.image.version=${{ steps.next.outputs.version }}
+      - name: Build and push
+        if: steps.next.outputs.release == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      - name: Tag and push
+        if: steps.next.outputs.release == 'true'
+        env:
+          GIT_COMMITTER_NAME: 28solutions-bot
+          GIT_COMMITTER_EMAIL: git-bot@28.solutions
+          SIGNING_KEY: ${{ secrets.RELEASE_SSH_KEY }}
+        # Signs the tag with the SSH key of 28solutions-bot, which holds its public key.
+        run: |
+          key=$(mktemp)
+          printf '%s\n' "$SIGNING_KEY" > "$key"
+          git config gpg.format ssh
+          git config user.signingkey "$key"
+          git config tag.gpgSign true
+          scripts/tag-release.sh "${{ steps.next.outputs.version }}"
