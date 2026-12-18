@@ -1,9 +1,9 @@
-FROM adminer:6.3.2@sha256:95472ae7a11e3e6262103cd150911f59d94baa2b1b426732eb31c5336d11d905
+FROM adminer:6.3.2@sha256:0880577b7461faa752da5b2387c208ff9fa4ce07e797c489d3ad87810ba0f2bd
 
 USER root
 
 # renovate: datasource=github-releases depName=mongodb/mongo-php-driver
-ARG MONGODB_EXT_VERSION=2.5.10
+ARG MONGODB_EXT_VERSION=2.6.0
 
 # PHP 8.6 no longer ships pecl: build the extension from its release tarball,
 # then keep only the shared libraries it links against, like the base image.
