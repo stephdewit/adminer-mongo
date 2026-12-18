@@ -1,6 +1,6 @@
 {
 	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
-	"extends": ["config:recommended", ":semanticCommits", "docker:pinDigests", "customManagers:dockerfileVersions"],
+	"extends": ["config:recommended", ":semanticCommits", "docker:pinDigests", "customManagers:dockerfileVersions", "helpers:pinGitHubActionDigests"],
 	"packageRules": [
 		{
 			"description": "A new Adminer major may change how plugins and drivers load: wait for approval in the Dependency Dashboard. Minors and patches stay automatic.",
